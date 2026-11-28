@@ -21,7 +21,7 @@ Le HTTPS est obligatoire pour l'installation et le mode hors ligne. GitHub Pages
 ## 3. Mettre à jour l'application
 
 1. Remplace les fichiers modifiés dans le dépôt.
-2. **Incrémente `VERSION` dans `sw.js`**, par exemple `hikari-2026-10-15a`.
+2. **Incrémente `CACHE` dans `sw.js`**, par exemple `hikari-v39` → `hikari-v40`.
 3. La mise à jour arrive sur le téléphone à la deuxième ouverture de l'application.
 
 Les progrès de ta fille sont conservés, car ils sont stockés sur le téléphone et non dans les fichiers.
@@ -139,3 +139,21 @@ La boucle prévue :
 - **Champ `t`** sur chaque carte : `def` (définition), `coeur` (à savoir par cœur : règles, propriétés, dates), `exo` (exercice d'application), `vocab` (vocabulaire de langue). Sans `t`, un générateur compte comme `exo`, le reste comme `coeur`. Outil : `tools/card-kinds.py dump|apply` (règles relues à la main dans `OVR`).
 - **Définitions** : chaque carte `def` de type `f` génère automatiquement « Reconstitue » (morceaux à remettre dans l'ordre) et jusqu'à deux « Complète » (mot clé à taper, pris dans le gras de la réponse). Ces cartes entrent dans la répétition espacée et dans les jauges de l'agenda.
 - **Réviser → chaque clan** : séance complète, ou séance par nature (`#seance~s:<matière>:<nature>`), et atelier libre de 10 questions (exercices ou définitions), sans effet sur le calendrier des cartes, avec record par matière.
+
+## 10. Révision par fiches (fiches Bristol)
+
+- **Principe** : Anaïs écrit ses propres fiches Bristol. Chaque fiche photographiée (recto, verso) devient une entrée `fiches[]` d'un pack. L'appli ne montre jamais la photo.
+- **Format** :
+```json
+"fiches": [{"id": "fi-ma-geom-1", "s": "ma", "ch": "ma-geom1", "title": "Droite, demi-droite, segment", "added": "2026-11-28",
+  "core": [{"q": "Définition d'une **demi-droite** ?", "a": "Une portion de droite limitée d'un côté par son **origine** et **illimitée** de l'autre.", "kw": ["origine", "illimitée"]}],
+  "exos": [{"q": "…", "a": "…", "x": "explication", "lvl": 1}, {"g": "cmpDec"}]}]
+```
+  - `core` : le noyau fixe (définitions, règles), qui revient à l'identique ; `kw` = mots clés à cocher (sans `kw`, une seule case « Réponse complète »).
+  - `exos` : le vivier d'exercices d'application ; `lvl` 1 à 3 ; `g` = générateur de `js/gen.js` (toujours nouveau). Un exercice écrit n'est jamais redonné tant qu'il en reste de neufs.
+  - Une fiche reprise dans un pack plus récent (même `id`) remplace l'ancienne : c'est ainsi que le passage du soir complète un vivier. La progression d'Anaïs est conservée.
+- **Séance** : quatre fiches par jour (les fiches à revoir d'abord, les plus en retard en tête, puis les nouvelles dans l'ordre d'arrivée ; au-delà de quatre fiches à revoir, les autres attendent le lendemain), bouton « Encore une fiche ». Par fiche : trois questions du noyau (les moins récemment posées) et un exercice ; réponses sur papier ; « su » seulement si tous les mots clés sont cochés et l'exercice juste ; « pas su » toujours possible.
+- **Boîtes** : 1 jour, 3 jours, 1 semaine, 2 semaines, 1 mois, puis tous les 2 mois. Une fiche vue pour la première fois entre en boîte 1 ; « su » fait monter d'une boîte, « pas su » renvoie en boîte 1. Plus une fiche a de « pas su », plus le niveau d'exercice visé monte (2 échecs : niveau 2 ; 4 : niveau 3).
+- **XP** : 10 XP par question juste ; chaque question compte comme une révision (Ki du jour, flamme).
+- **Suivi parent** (Espace parent) : fiches qui résistent, et viviers presque épuisés (au plus deux exercices neufs, sans générateur).
+- État sur le téléphone : `S.fiches[id] = {b, due, ok, ko, hist, cq, ex}`. Logique : `js/fiches.js`.

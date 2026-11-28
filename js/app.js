@@ -96,9 +96,9 @@
     if (!S().profile) { renderTabs(""); renderHUD(); return viewOnboarding(main); }
     renderHUD();
     const [name, ...rest] = route.split("~"); const arg = rest.join("~");
-    const tab = { dojo: "dojo", clan: "dojo", ch: "dojo", le: "dojo", revision: "revision", seance: "revision", boss: "dojo", epreuve: "dojo", foyer: "foyer", agenda: "dojo", edt: "dojo", fprep: "moi", fcfg: "moi", monde: "monde", tresors: "tresors", moi: "moi" }[name] || "dojo";
+    const tab = { dojo: "dojo", clan: "dojo", ch: "dojo", le: "dojo", revision: "revision", seance: "revision", fiches: "revision", fseance: "revision", boss: "dojo", epreuve: "dojo", foyer: "foyer", agenda: "dojo", edt: "dojo", fprep: "moi", fcfg: "moi", monde: "monde", tresors: "tresors", moi: "moi" }[name] || "dojo";
     renderTabs(tab);
-    ({ dojo: viewDojo, clan: viewClan, ch: viewChapter, le: viewLesson, revision: viewRevisionHub, seance: viewSession, boss: viewBoss, epreuve: viewEpreuve, foyer: viewFoyer, agenda: viewAgenda, edt: viewEdtEdit, fprep: viewFoyerPrep, fcfg: viewFoyerImport, monde: viewWorld, tresors: viewTreasures, moi: viewMe }[name] || viewDojo)(main, arg);
+    ({ dojo: viewDojo, clan: viewClan, ch: viewChapter, le: viewLesson, revision: viewRevisionHub, seance: viewSession, fiches: viewFiches, fseance: viewFicheSession, boss: viewBoss, epreuve: viewEpreuve, foyer: viewFoyer, agenda: viewAgenda, edt: viewEdtEdit, fprep: viewFoyerPrep, fcfg: viewFoyerImport, monde: viewWorld, tresors: viewTreasures, moi: viewMe }[name] || viewDojo)(main, arg);
   }
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b && !b.disabled) { e.preventDefault(); go(b.dataset.go); } });
   window.addEventListener("popstate", (e) => { leaveGuard = null; const d = (e.state && e.state.d) || 0; navDir = d < depth ? "back" : "fwd"; depth = d; render(); });
@@ -158,6 +158,7 @@
         ${ses ? `<button class="btn primary big pulse" data-go="seance">Révision du jour · ${ses}</button>` : `<button class="btn primary big" disabled>Tout est révisé ✓</button>${c.fresh ? `<button class="btn" id="more-new">Encore motivée ? +10 nouvelles cartes</button>` : ""}`}
         <button class="btn" id="flash">Entraînement éclair (10 questions)</button>
       </section>
+      ${ficheCard()}
       <div id="cartable" class="stack"></div>
       <div id="defis" class="stack"></div>
       <section class="stack"><div class="row" style="justify-content:space-between"><h2>Les sept clans</h2><button class="btn ghost sm" id="orb-toggle">${S().settings.clanList ? "Orbite" : "Liste"}</button></div>
@@ -598,6 +599,7 @@
       ${senseiLine(all ? `Ta séance mélange les matières : c'est plus efficace que de tout réviser d'un bloc. <b>${all}</b> cartes sont prêtes.` : "Tout est à jour ! Reviens demain, ou lance un entraînement éclair pour garder la main.", all ? "happy" : "wow")}
       <button class="btn primary big ${all ? "pulse" : ""}" data-go="seance" ${all ? "" : "disabled"}>Séance complète · ${all}</button>
       <button class="btn" id="flash2">Entraînement éclair</button>
+      ${ficheCard(true)}
       ${famCard()}
       <section class="stack"><h2>Par clan</h2><p class="small muted">Choisis aussi ce que tu veux travailler : les définitions, le par cœur, les exercices ou le vocabulaire.</p>${subjects.length ? subjects.map(({ s, n }) => clanPanel(s, n)).join("") : `<p class="muted">Ouvre des leçons dans les clans pour remplir tes révisions.</p>`}</section>
       <section class="flat stack"><h3>Comment ça marche ?</h3><p class="small">Chaque carte revient juste avant que tu l'oublies. Si tu réponds juste, elle revient plus tard (1 jour, 3 jours, une semaine, un mois…). Si tu te trompes, elle revient vite. Une carte revue avec un intervalle de 21 jours ou plus est <b>maîtrisée</b>.</p><p class="small">Cartes par cœur : touche pour retourner, puis glisse à <b>droite</b> (je savais), à <b>gauche</b> (je ne savais pas) ou vers le <b>haut</b> (facile).</p></section>`;
@@ -1489,7 +1491,7 @@
   }
   function drawParent() {
     const box = $("#parent"); if (!box) return; const D = reportData();
-    box.innerHTML = `<p class="small muted">Ce que ta fille a vu et retenu. « Programme abordé » compte les points du programme officiel de l'année rattachés aux leçons ouvertes.</p>${reportHTML(D, true)}
+    box.innerHTML = `<p class="small muted">Ce que ta fille a vu et retenu. « Programme abordé » compte les points du programme officiel de l'année rattachés aux leçons ouvertes.</p>${reportHTML(D, true)}${ficheParentHTML()}
       <button class="btn primary" id="p-share">Envoyer le bilan</button><p class="tiny muted" id="p-share-msg">Le bilan part sous forme de lien : en l'ouvrant, le parent voit ce tableau sur son téléphone. Rien n'est stocké en ligne.</p>`;
     $("#p-share").onclick = async () => {
       const url = location.origin + location.pathname + "#bilan~" + (await packReport(reportData()));
@@ -1507,6 +1509,104 @@
     main.innerHTML = `<section class="stack"><p class="eyebrow">Bilan · mode parent</p><h1>${esc(D.n)}</h1><p class="small muted">Arrêté au ${new Date(D.d + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}${age > 0 ? ` (il y a ${age} jour${age > 1 ? "s" : ""})` : ""}. Ce bilan est une photo du moment : il ne se met pas à jour tout seul.</p></section>
       <section class="panel stack">${reportHTML(D, false)}</section>
       ${S().profile ? `<button class="btn" data-go="dojo">Retour à mon Dōjō</button>` : ""}`;
+  }
+
+
+  // =================== Révision par fiches (fiches Bristol) ===================
+  // Les fiches viennent des packs (champ `fiches`). Séance : quatre fiches minimum, réponses sur papier,
+  // « su » seulement si tous les mots clés sont là et l'exercice est juste. Logique dans js/fiches.js.
+  const FD = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  const SUBJ = (id) => PROGRAMME.subjects.find((x) => x.id === id) || { name: id, color: "#888", kanji: "札", short: id };
+  function ficheCard(inHub) {
+    if (!window.FICHES) return "";
+    const M = FICHES.summary();
+    if (!M.total) return inHub ? `<section class="panel stack fiche-card"><div class="row" style="gap:12px;align-items:center"><span class="fam-k">札</span><span class="stack" style="gap:2px"><b>Mes fiches</b><span class="small muted">Photographie tes fiches Bristol (recto et verso) et envoie-les avec « Envoyer mon cours » : elles arriveront ici, avec leurs questions.</span></span></div></section>` : "";
+    const left = M.plan;
+    return `<section class="panel stack fiche-card"><div class="row" style="gap:12px;align-items:center"><span class="fam-k">札</span><span class="stack" style="gap:2px"><b>Mes fiches</b><span class="small muted">${left ? `<b>${plural(left, "fiche")}</b> pour aujourd'hui${M.due > left ? ` · ${M.due - left} attendent demain` : ""}` : M.done ? `Séance du jour faite : ${plural(M.done, "fiche")} ✓` : "Rien à revoir aujourd'hui."}</span></span></div>
+      <div class="row" style="justify-content:space-between;align-items:center"><span class="tiny muted">${M.total} fiche${M.total > 1 ? "s" : ""} · ${M.fresh} nouvelle${M.fresh > 1 ? "s" : ""}</span><button class="btn ${left ? "primary" : ""} sm" data-go="${left ? "fseance" : "fiches"}">${left ? "Commencer" : "Voir mes fiches"}</button></div></section>`;
+  }
+  function viewFiches(main) {
+    const M = FICHES.summary(), L = FICHES.list();
+    const row = (f) => { const s = FICHES.st(f.id), sj = SUBJ(f.s), nw = !s || !s.hist.length;
+      return `<div class="fiche-row" style="--c:${sj.color}"><span class="kj" style="color:${sj.color}">${sj.kanji}</span><span class="stack" style="gap:1px"><b>${esc(f.title)}</b><span class="tiny muted">${esc(sj.short || sj.name)}${nw ? " · nouvelle" : ` · boîte ${s.b} · revient le ${new Date(s.due + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`}</span></span><span class="boxes">${FICHES.BOXES.map((_, i) => `<i class="${!nw && s.b > i ? "on" : ""}"></i>`).join("")}</span></div>`; };
+    main.innerHTML = `<h1>Mes fiches</h1>
+      ${senseiLine(L.length ? (M.plan ? `Aujourd'hui : <b>${plural(M.plan, "fiche")}</b>. Prends une feuille et un crayon : tu écris tes réponses, puis tu vérifies avec ta fiche.` : M.done ? `Bravo, ta séance du jour est faite (${plural(M.done, "fiche")}). Tu peux en faire une de plus si tu veux.` : "Rien à revoir aujourd'hui : reviens demain !") : "Tes fiches Bristol arriveront ici dès que tu les auras photographiées (recto et verso).", M.plan ? "fire" : "happy")}
+      ${M.plan ? `<button class="btn primary big pulse" data-go="fseance">Séance du jour · ${plural(M.plan, "fiche")}</button>` : FICHES.nextExtra(FICHES.doneToday().map((f) => f.id)) ? `<button class="btn" data-go="fseance~extra">Encore une fiche</button>` : ""}
+      ${L.length ? `<section class="stack"><h2>Mes boîtes</h2><div class="box-bar">${FICHES.BOXES.map((d, i) => `<div><b>${M.boxes[i]}</b><span>${["1 jour", "3 jours", "1 sem.", "2 sem.", "1 mois", "2 mois"][i]}</span></div>`).join("")}</div>
+        <p class="small muted">Une fiche sue monte d'une boîte et revient plus tard. Une fiche pas sue retourne en boîte 1 : tu la revois le lendemain.</p></section>
+        <section class="stack"><h2>Toutes mes fiches</h2>${L.map(row).join("")}</section>` : ""}
+      <section class="flat stack"><h3>Comment ça marche ?</h3><p class="small">Pour chaque fiche : trois questions de cours et un exercice. Tu écris tes réponses <b>sur papier</b>, puis tu touches « Voir les réponses » et tu coches chaque mot clé que tu as écrit. La fiche est <b>sue</b> seulement si tout est coché et l'exercice juste.</p></section>`;
+  }
+  // Séance : arg = "" (séance du jour) ou "extra" (une fiche de plus)
+  function viewFicheSession(main, arg) {
+    const done = FICHES.doneToday().map((f) => f.id);
+    let todo = arg === "extra" ? [FICHES.nextExtra(done)].filter(Boolean) : FICHES.todayPlan();
+    if (!todo.length) return go("fiches", true);
+    let idx = 0, phase = "write", P = null, results = [];
+    const marks = { core: [], exo: null };
+    // Chaque fiche est enregistrée dès qu'elle est validée : quitter ne fait perdre que la fiche en cours.
+    const qhtml = (q) => `${md(q.q || "")}${q.svg ? `<div class="fig">${q.svg}</div>` : ""}${q.fig ? `<div class="fig">${q.fig}</div>` : ""}`;
+    function start() { P = FICHES.build(todo[idx]); marks.core = P.core.map((q) => (q.kw ? q.kw.map(() => false) : [false])); marks.exo = null; phase = "write"; paint(); }
+    function paint() {
+      if (phase === "end") { leaveGuard = null; return paintEnd(); }
+      const f = P.fiche, sj = SUBJ(f.s), n = todo.length, s = FICHES.st(f.id);
+      const head = `<div class="row" style="justify-content:space-between;align-items:center"><span class="eyebrow" style="color:${sj.color}">${esc(sj.name)} · fiche ${idx + 1} / ${n}</span>${s && s.hist.length ? `<span class="pill ${s.b === 1 ? "new" : "on"}">boîte ${s.b}</span>` : `<span class="pill new">nouvelle</span>`}</div><h1 style="margin:0">${esc(f.title)}</h1>`;
+      const qs = P.core.concat(P.exo ? [P.exo] : []);
+      if (phase === "write") {
+        main.innerHTML = `<section class="stack fiche-s" style="--c:${sj.color}">${head}
+          ${senseiLine("Écris tes réponses <b>sur ta feuille</b>, sans regarder ta fiche. Quand tu as fini, touche « Voir les réponses ».", "think")}
+          <ol class="fq">${qs.map((q) => `<li class="panel"><span class="tiny muted">${q.kind === "exo" ? "Exercice" : "Cours"}</span><div>${qhtml(q)}</div></li>`).join("")}</ol>
+          <button class="btn primary big" id="fs-show">Voir les réponses</button></section>`;
+        $("#fs-show").onclick = () => { phase = "check"; FX.sfx("tap"); paint(); };
+        return;
+      }
+      if (phase === "check") {
+        const coreOk = (k) => marks.core[k].every(Boolean);
+        const allOk = P.core.every((_, k) => coreOk(k)) && (!P.exo || marks.exo === true);
+        const answered = !P.exo || marks.exo !== null;
+        main.innerHTML = `<section class="stack fiche-s" style="--c:${sj.color}">${head}
+          ${senseiLine("Vérifie avec ta fiche Bristol. Coche <b>chaque mot clé</b> que tu as vraiment écrit. Un mot oublié, c'est non coché : c'est comme ça qu'on progresse.", "happy")}
+          <ol class="fq">${P.core.map((q, k) => `<li class="panel stack"><div>${qhtml(q)}</div><div class="fa">${md(q.a || "")}</div>
+            <div class="kw">${q.kw ? q.kw.map((w, j) => `<button class="kwb ${marks.core[k][j] ? "on" : ""}" data-k="${k}" data-j="${j}">${marks.core[k][j] ? "✓" : "○"} ${esc(w)}</button>`).join("") : `<button class="kwb ${marks.core[k][0] ? "on" : ""}" data-k="${k}" data-j="0">${marks.core[k][0] ? "✓" : "○"} Réponse complète</button>`}</div></li>`).join("")}
+            ${P.exo ? `<li class="panel stack"><span class="tiny muted">Exercice</span><div>${qhtml(P.exo)}</div><div class="fa">${md(String(P.exo.a ?? ""))}</div>${P.exo.x ? `<p class="tiny muted">${md(P.exo.x)}</p>` : ""}
+              <div class="row" style="gap:8px"><button class="kwb ${marks.exo === true ? "on" : ""}" data-exo="1">✓ Juste</button><button class="kwb ${marks.exo === false ? "off" : ""}" data-exo="0">✗ Pas juste</button></div></li>` : ""}</ol>
+          <div class="row wrap"><button class="btn primary" id="fs-su" style="flex:1" ${allOk ? "" : "disabled"}>Je savais : su</button><button class="btn" id="fs-ko" style="flex:1" ${answered ? "" : "disabled"}>Pas su</button></div>
+          <p class="tiny muted">${allOk ? "Tout est juste : tu peux valider « su ». Si tu as hésité, tu peux quand même dire « pas su »." : !answered ? "Dis d'abord si ton exercice est juste." : "Il manque quelque chose : la fiche revient demain pour la reconquérir."}</p></section>`;
+        $$("[data-k]", main).forEach((b) => (b.onclick = () => { const k = +b.dataset.k, j = +b.dataset.j; marks.core[k][j] = !marks.core[k][j]; FX.sfx("pick"); paint(); }));
+        $$("[data-exo]", main).forEach((b) => (b.onclick = () => { marks.exo = b.dataset.exo === "1"; FX.sfx("pick"); paint(); }));
+        const finish = (su) => {
+          const ok = P.core.filter((_, k) => coreOk(k)).length + (P.exo && marks.exo ? 1 : 0), total = P.core.length + (P.exo ? 1 : 0);
+          const r = FICHES.record(P, su, { ok, total });
+          results.push({ f, su, r }); FX.sfx(su ? "good" : "tap");
+          if (r.flame) setTimeout(() => { toast("Objectif du jour atteint : ta flamme brille ! 炎"); FX.sfx("level"); }, 300);
+          levelUpCheck(r.up);
+          idx++; if (idx < todo.length) start(); else { phase = "end"; paint(); }
+        };
+        $("#fs-su").onclick = () => allOk && finish(true);
+        $("#fs-ko").onclick = () => answered && finish(false);
+        return;
+      }
+    }
+    function paintEnd() {
+      const xp = results.reduce((a, x) => a + x.r.xp, 0), su = results.filter((x) => x.su).length;
+      const more = FICHES.nextExtra(FICHES.doneToday().map((f) => f.id));
+      main.innerHTML = `<section class="stack">
+        ${senseiLine(su === results.length ? `Toutes tes fiches sont sues ! <b>+${xp} XP</b>.` : `<b>${su}</b> fiche${su > 1 ? "s" : ""} sue${su > 1 ? "s" : ""} sur ${results.length} · <b>+${xp} XP</b>. Celles qui résistent reviennent demain : c'est en les reprenant qu'elles rentrent.`, su === results.length ? "fire" : "happy")}
+        <div class="stack">${results.map(({ f, su, r }) => `<div class="fiche-row" style="--c:${SUBJ(f.s).color}"><span class="kj" style="color:${SUBJ(f.s).color}">${su ? "✓" : "↺"}</span><span class="stack" style="gap:1px"><b>${esc(f.title)}</b><span class="tiny muted">${su ? "su" : "pas su"} · revient ${FICHES.boxLabel(r.box)}</span></span></div>`).join("")}</div>
+        ${more ? `<button class="btn" id="fs-more">Encore une fiche</button>` : ""}
+        <button class="btn primary" data-go="dojo">Retour au Dōjō</button></section>`;
+      const m = $("#fs-more"); if (m) m.onclick = () => { leaveGuard = null; go("fseance~extra", true); };
+      afterAction();
+    }
+    start();
+  }
+  // Suivi parent : fiches qui résistent, viviers d'exercices à compléter
+  function ficheParentHTML() {
+    if (!window.FICHES || !FICHES.list().length) return "";
+    const R = FICHES.resisting(), low = FICHES.lowStock(), M = FICHES.summary();
+    return `<section class="flat stack"><h3>Fiches Bristol</h3><p class="small">${M.total} fiche${M.total > 1 ? "s" : ""} · ${M.fresh} jamais faite${M.fresh > 1 ? "s" : ""} · par boîte (1 j → 2 mois) : ${M.boxes.join(" · ")}</p>
+      ${R.length ? `<p class="eyebrow">Fiches qui résistent</p>${R.map(({ f, s }) => `<div class="small">• <b>${esc(f.title)}</b> (${esc(SUBJ(f.s).short || SUBJ(f.s).name)}) : ${s.ko} « pas su » sur ${s.hist.length}, boîte ${s.b}</div>`).join("")}` : `<p class="small muted">Aucune fiche ne résiste pour l'instant.</p>`}
+      ${low.length ? `<p class="eyebrow">Exercices à compléter</p><p class="small">${low.map((f) => esc(f.title)).join(", ")} : presque plus d'exercices nouveaux. Le passage du soir les complète.</p>` : ""}</section>`;
   }
 
   // ---------- Démarrage ----------
